@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chronocast – Prévision de séries temporelles</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <style>
+    :root {
+      --black: #09090b;
+      --surface: #111114;
+      --surface-2: #18181c;
+      --red: #ef233c;
+      --red-dark: #b31220;
+      --text: #f7f7f8;
+      --muted: #a6a6ad;
+      --border: #2b2b32;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 85% 0%, rgba(239, 35, 60, .09), transparent 28rem),
+        var(--black);
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      min-height: 72px;
+      padding: 12px clamp(20px, 5vw, 64px);
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 9, 11, .94);
+      backdrop-filter: blur(14px);
+    }
+    header h1 {
+      margin: 0;
+      color: #fff;
+      font-size: 1.55rem;
+      letter-spacing: -.03em;
+    }
+    header h1::first-letter { color: var(--red); }
+    header > p {
+      margin: 0 auto 0 0;
+      color: var(--muted);
+      font-size: .82rem;
+      border-left: 2px solid var(--red);
+      padding-left: 12px;
+    }
+    header nav { display: flex; gap: 6px; }
+    header nav a {
+      color: #d7d7dc;
+      text-decoration: none;
+      font-size: .88rem;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 7px;
+      transition: .18s ease;
+    }
+    header nav a:hover { color: #fff; background: rgba(239, 35, 60, .13); }
+
+    main {
+      width: min(1180px, calc(100% - 40px));
+      margin: 32px auto 72px;
+    }
+    section {
+      margin: 0 0 22px;
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(24,24,28,.96), rgba(17,17,20,.96));
+      box-shadow: 0 14px 40px rgba(0, 0, 0, .22);
+    }
+    section h2 {
+      margin: 0 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.12rem;
+      letter-spacing: .01em;
+    }
+    section h2::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 18px;
+      margin-right: 9px;
+      border-radius: 4px;
+      vertical-align: -3px;
+      background: var(--red);
+      box-shadow: 0 0 16px rgba(239, 35, 60, .48);
+    }
+
+    .ligne, fieldset .ligne { gap: 12px; }
+    label { color: #cfcfd5; font-size: .86rem; }
+    input, select, textarea {
+      color: var(--text);
+      background: #0d0d10;
+      border: 1px solid #35353d;
+      border-radius: 8px;
+      padding: 9px 10px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(239, 35, 60, .12);
+    }
+    input[type="file"] { border: 0; background: transparent; }
+    fieldset { border: 1px solid var(--border); border-radius: 10px; }
+    legend { color: var(--muted); padding: 0 8px; }
+
+    button {
+      color: #fff;
+      background: var(--red);
+      border: 1px solid var(--red);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 7px 18px rgba(179, 18, 32, .18);
+      transition: .16s ease;
+    }
+    button:hover { background: #ff3049; border-color: #ff3049; transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button.secondaire {
+      color: #fff;
+      background: #202026;
+      border-color: #3a3a43;
+      box-shadow: none;
+    }
+    button.secondaire:hover { border-color: var(--red); background: #29292f; }
+
+    .note { color: var(--muted); }
+    code { color: #ff7a88; }
+    .graphe, .defilement, #metriques {
+      margin-top: 14px;
+    }
+    .graphe {
+      min-height: 320px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0d0d10;
+    }
+    .defilement { border: 1px solid var(--border); border-radius: 10px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      color: #fff;
+      background: #1d1d22;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th, td { padding: 10px 12px; border-right: 1px solid rgba(43,43,50,.65); }
+    td { border-bottom: 1px solid rgba(43,43,50,.65); }
+    tbody tr:hover { background: rgba(239,35,60,.055); }
+
+    #message {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 30;
+      max-width: 360px;
+      padding: 12px 16px;
+      border: 1px solid var(--red);
+      border-radius: 9px;
+      background: #1b1013;
+      box-shadow: 0 12px 30px rgba(0,0,0,.38);
+    }
+    .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .cartes > * { padding: 14px; border: 1px solid var(--border); border-radius: 9px; background: #0d0d10; }
+    .puces { list-style: none; padding: 0; }
+    .puces li { margin: 6px 0; padding: 10px; border-left: 3px solid var(--red); background: #0d0d10; }
+
+    @media (max-width: 900px) {
+      header { position: relative; flex-wrap: wrap; }
+      header > p { width: 100%; order: 3; }
+      header nav { width: 100%; overflow-x: auto; }
+      main { width: min(100% - 24px, 1180px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PréviWeb</h1>
+    <p>TP5 · Prévision avancée de séries temporelles</p>
+    <nav>
+      <a href="#donnees">Données</a><a href="#prevision">Prévision</a>
+      <a href="#comparaison">Comparaison</a><a href="#stabilite">Stabilité</a><a href="#modeles">Modèles</a>
+    </nav>
+  </header>
+
+  <div id="message" role="status" aria-live="polite" hidden></div>
+
+  <main>
+    <section id="donnees">
+      <h2>Données</h2>
+      <form id="form-import" class="ligne">
+        <label>Fichier CSV ou Excel (colonnes <code>date</code>, <code>valeur</code>)
+          <input type="file" name="fichier" accept=".csv,.xlsx" required></label>
+        <button type="submit">Importer</button>
+        <button type="button" id="btn-exemple" class="secondaire">Jeu d'exemple</button>
+      </form>
+      <p id="resume" class="note"></p>
+      <div class="graphe"><canvas id="g-donnees" aria-label="Série chronologique"></canvas></div>
+      <div class="ligne">
+        <label>Taille du test<input type="number" id="taille-test" value="12" min="1" max="120"></label>
+        <label>Fenêtre<input type="number" id="fenetre" value="12" min="1" max="104"></label>
+        <button type="button" id="btn-pretraitement">Prétraiter</button>
+      </div>
+      <p id="res-pretraitement" class="note"></p>
+    </section>
+
+    <section id="prevision">
+      <h2>Prévision</h2>
+      <div class="ligne">
+        <label>Modèle<select id="modele"></select></label>
+        <label>Horizon<input type="number" id="horizon" value="12" min="1" max="120"></label>
+      </div>
+      <fieldset><legend>Paramètres du modèle</legend><div id="parametres" class="ligne"></div></fieldset>
+      <div class="ligne">
+        <button type="button" id="btn-prevoir">Prévoir le futur</button>
+        <button type="button" id="btn-evaluer" class="secondaire">Évaluer sur le test</button>
+      </div>
+      <p id="res-prevision" class="note"></p>
+      <div id="metriques" class="cartes"></div>
+      <div class="graphe"><canvas id="g-prevision" aria-label="Prévisions"></canvas></div>
+      <div class="defilement"><table id="t-prevision"></table></div>
+    </section>
+
+    <section id="comparaison">
+      <h2>Comparaison des modèles</h2>
+      <p class="note">Tous les modèles apprennent sur les mêmes données ; les dernières observations (taille du test) servent uniquement à mesurer l'erreur. Erreur = réel − prévu. Chaque modèle utilise ses préréglages ; le modèle sélectionné ci-dessus utilise les paramètres saisis.</p>
+      <div id="choix" class="choix"></div>
+      <div class="ligne">
+        <label>Critère de classement<select id="critere">
+          <option>RMSE</option><option>MAE</option><option>MSE</option><option>MAPE</option><option value="ME">ME (biais absolu)</option>
+        </select></label>
+        <button type="button" id="btn-comparer">Comparer</button>
+      </div>
+      <div class="defilement"><table id="t-comparaison"></table></div>
+      <div class="graphe"><canvas id="g-scores" aria-label="Performance des modèles"></canvas></div>
+      <div class="graphe"><canvas id="g-test" aria-label="Prévisions sur la période de test"></canvas></div>
+    </section>
+
+    <section id="stabilite">
+      <h2>Stabilité selon la graine aléatoire</h2>
+      <div class="ligne">
+        <label>Réseau<select id="modele-stabilite"></select></label>
+        <label>Graines (séparées par des virgules)<input type="text" id="graines" value="1, 2, 3, 4, 5"></label>
+        <button type="button" id="btn-stabilite">Tester la stabilité</button>
+      </div>
+      <p id="res-stabilite" class="note"></p>
+      <div class="graphe"><canvas id="g-stabilite" aria-label="Prévisions par graine"></canvas></div>
+      <div class="defilement"><table id="t-stabilite"></table></div>
+    </section>
+
+    <section id="modeles">
+      <h2>Registre des modèles</h2>
+      <form id="form-modele" class="ligne">
+        <label>Nom (a-z, 0-9, _)<input type="text" name="nom" required pattern="[a-z0-9_]{1,40}"></label>
+        <label>Type de base<select name="base" id="base"></select></label>
+        <label>Paramètres JSON<input type="text" name="parametres" placeholder='{"neurones": 64}'></label>
+        <button type="submit">Enregistrer</button>
+        <button type="button" id="btn-reinit" class="secondaire">Réinitialiser</button>
+      </form>
+      <ul id="liste-modeles" class="puces"></ul>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

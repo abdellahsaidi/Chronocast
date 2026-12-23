@@ -1,0 +1,21 @@
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Fichiers Python generes
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets et reglages locaux
+.env
+.vscode/
+.idea/
+
+# Systeme et archives
+.DS_Store
+Thumbs.db
+*.log
+*.rar
+*.zip
